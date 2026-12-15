@@ -321,13 +321,7 @@ a.menubar-apple:focus-visible {
 /* ------------------------------------------------------------
    The movie window
    ------------------------------------------------------------ */
-/* The whole window is one link: with the bar unpositioned, the title
-   link's stretched ::before resolves against .movie instead. The sound
-   control is lifted above it so it still works. */
-.movie { position: relative; max-width: 340px; }
-.movie .win-bar { position: static; }
-.movie .mute-button,
-.movie .sound-hint { position: relative; z-index: 1; cursor: pointer; }
+.movie { max-width: 340px; }
 
 .movie-screen {
   display: block;
@@ -341,6 +335,7 @@ a.menubar-apple:focus-visible {
   height: auto;
   aspect-ratio: 4 / 3;
   object-fit: cover;
+  cursor: pointer;
 }
 
 /* Player controls, styled as a System 6 control strip. */

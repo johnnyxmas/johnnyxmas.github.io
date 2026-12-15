@@ -12,12 +12,6 @@ import MediaCoverage from './MediaCoverage.svelte'
 import Speaking from './Speaking.svelte'
 import NotFound from './NotFound.svelte'
 
-import { toProfile } from './lib/sessionize.js'
-import savedProfile from './lib/sessionize.json'
-
-// For the talk list in /speaking/'s JSON-LD.
-export const talkTitles = toProfile(savedProfile).talks.map((talk) => talk.title)
-
 export const pages = {
   'index.html': App,
   'speaking/index.html': Speaking,

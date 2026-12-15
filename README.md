@@ -25,7 +25,7 @@ cd svelte-site && npm run sync
 cd .. && git add -A && git commit -m "Rebuild site" && git push
 ```
 
-`sync` saves the current Sessionize profile, builds all four pages (the three above plus `404.html`), prerenders them, clears the old hashed bundles out of the root, and copies the fresh build over.
+`sync` builds all four pages (the three above plus `404.html`), prerenders them, clears the old hashed bundles out of the root, and copies the fresh build over.
 
 Don't do those steps by hand. Vite emits a new content hash every build, and skipping the cleanup fails quietly: `404.html` ends up pointing at an `assets/index-<oldhash>.js` that's gone, so the 404 page renders blank while the homepage looks perfectly fine.
 
@@ -37,7 +37,7 @@ Most changes are one line in an array near the top of a component:
 
 - **`src/App.svelte`** — `mediaLinks`, `contactLinks`, `socialLinks`, `podcastLinks`, `menus`. Each entry is `{ href, icon, text }`.
 - **`src/lib/stages.js`** — the speaking record. `appearances` is the detailed list on `/speaking/`; `conWall` is the shelf of con names. The wall is intentionally broader than the list: `appearances` only covers talks there's a recording of, so don't "reconcile" the two.
-- **The bio and talk catalogue on `/speaking/` come from [Sessionize](https://sessionize.com/johnnyxmas)** — edit them there. The page fetches the Sessionize API on load, so changes appear without a rebuild. `npm run sync` also saves a copy to `src/lib/sessionize.json` and prerenders it, for crawlers and for when the API is down; run it now and then so that copy stays current. Topic tags, which Sessionize doesn't have, are in `src/lib/sessionize.js`.
+- **`src/Speaking.svelte`** — the talk catalogue, with abstracts.
 - **`src/MediaCoverage.svelte`** — press items, each with an ISO date so sections sort newest-first.
 
 `icon` is a [Font Awesome 6](https://fontawesome.com/icons) class. Only **solid** and **brands** are loaded.

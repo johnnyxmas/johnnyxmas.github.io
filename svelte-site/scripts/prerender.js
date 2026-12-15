@@ -25,19 +25,12 @@ if (!existsSync(ssrEntry)) {
   process.exit(1);
 }
 
-const { pages, render, talkTitles } = await import(pathToFileURL(ssrEntry).href);
+const { pages, render } = await import(pathToFileURL(ssrEntry).href);
 
 // The exact empty container Vite leaves in the built HTML. Matching it
 // literally means a change to the template fails loudly here rather than
 // silently shipping an unprerendered page.
 const CONTAINER = '<div id="app"></div>';
-
-// The empty talk list in speaking/index.html's JSON-LD, matched literally for
-// the same reason.
-const TALK_LIST = '"itemListElement": []';
-const talkList = talkTitles.map((name, i) => ({ '@type': 'ListItem', position: i + 1, name }));
-// "<" is escaped so no title can close the surrounding <script>.
-const talkListJson = `"itemListElement": ${JSON.stringify(talkList).replace(/</g, '\\u003c')}`;
 
 let count = 0;
 for (const [page, Component] of Object.entries(pages)) {
@@ -54,16 +47,8 @@ for (const [page, Component] of Object.entries(pages)) {
   // <svelte:head> content is injected too: without it the client would add
   // those tags on hydrate and they would be missing from the served HTML,
   // which is the whole problem being fixed.
-  let out = html.replace(CONTAINER, () => `<div id="app">${body}</div>`);
+  let out = html.replace(CONTAINER, `<div id="app">${body}</div>`);
   if (head.trim()) out = out.replace('</head>', `${head}\n  </head>`);
-
-  if (page === 'speaking/index.html') {
-    if (!out.includes(TALK_LIST)) {
-      console.error(`prerender: ${page} has no empty talk list to fill.`);
-      process.exit(1);
-    }
-    out = out.replace(TALK_LIST, () => talkListJson);
-  }
 
   writeFileSync(file, out);
   console.log(`  ${page} — ${body.length.toLocaleString()} bytes of markup`);

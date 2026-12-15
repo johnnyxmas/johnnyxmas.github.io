@@ -43,8 +43,7 @@
          it by @id rather than restating it. Past appearances are an ItemList,
          deliberately not Event markup: Google's event rich results are for
          upcoming ticketed events, and marking up a back catalogue that way
-         reads as spam. The talk list is filled in by scripts/prerender.js, so
-         it always matches the page. -->
+         reads as spam. -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -61,7 +60,21 @@
         "hasPart": {
           "@type": "ItemList",
           "name": "Talks currently on offer",
-          "itemListElement": []
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "Your OT Environment Isn't Ready for a Pentest" },
+            { "@type": "ListItem", "position": 2, "name": "Couch to Compromise: How to Hack (and Defend) Large Companies" },
+            { "@type": "ListItem", "position": 3, "name": "Artificial Intelligence, Real Threats" },
+            { "@type": "ListItem", "position": 4, "name": "5 Lies Enterprise Security Still Tells Itself" },
+            { "@type": "ListItem", "position": 5, "name": "Superposition, not Superstition" },
+            { "@type": "ListItem", "position": 6, "name": "Airgap the Airheads: Imprisoning Serial Phish Clickers" },
+            { "@type": "ListItem", "position": 7, "name": "Poisoning Pidgins in the Park" },
+            { "@type": "ListItem", "position": 8, "name": "SIEM and the Art of Motorcycle Maintenance" },
+            { "@type": "ListItem", "position": 9, "name": "Saving Ryan's Privates" },
+            { "@type": "ListItem", "position": 10, "name": "Ask a (Real) Hacker!" },
+            { "@type": "ListItem", "position": 11, "name": "InfoSecs and the City" },
+            { "@type": "ListItem", "position": 12, "name": "IC (What You Did There)" },
+            { "@type": "ListItem", "position": 13, "name": "Travel Hacks for the Traveling Hacker" }
+          ]
         }
       }
     </script>
