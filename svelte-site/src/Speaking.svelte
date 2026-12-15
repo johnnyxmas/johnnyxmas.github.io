@@ -1,10 +1,70 @@
 <script>
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick as domUpdate } from 'svelte';
   import './app.css';
   import { readStoredTheme, applyTheme, storeTheme, nextTheme, themeIconFor, themeLabelFor } from './lib/theme.js';
-  import { appearances, conWall } from './lib/stages.js';
+  import { appearances, conWall, TALKS_PLAYLIST } from './lib/stages.js';
+  import { SESSIONIZE_API, isUsable, toProfile } from './lib/sessionize.js';
+  import savedProfile from './lib/sessionize.json';
 
   const BOOKING_EMAIL = 'booking@johnnyxmas.net';
+  const VISIBLE_ITEMS = 3;
+
+  // Bio and talks: starts as the copy saved at build time (and prerendered),
+  // then switches to whatever Sessionize has now.
+  let profile = $state.raw(toProfile(savedProfile));
+
+  async function refreshProfile() {
+    try {
+      const response = await fetch(SESSIONIZE_API, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (!isUsable(data)) throw new Error('unexpected response');
+      profile = toProfile(data);
+    } catch (e) {
+      console.warn('Sessionize refresh failed, showing the saved copy:', e);
+    }
+  }
+
+  // Which list the full-height modal is showing: 'talks', 'appearances' or
+  // null. Its contents only render while open, so the prerendered HTML
+  // doesn't carry every abstract twice.
+  let openList = $state(null);
+  let modal;
+
+  async function openModal(list) {
+    openList = list;
+    await domUpdate();
+    modal.showModal();
+  }
+
+  // Caps a scroll box at exactly VISIBLE_ITEMS rows. Rows vary in height and
+  // rewrap with the viewport and font load, so it is measured, not guessed;
+  // the CSS max-height only covers the moment before hydration. The rows are
+  // looked up again whenever the list changes, since the Sessionize refresh
+  // can add, drop or reorder them.
+  function capRows(box) {
+    let rows = [];
+    const fit = () => {
+      if (!rows.length) return;
+      const height = rows.at(-1).getBoundingClientRect().bottom - rows[0].getBoundingClientRect().top;
+      box.style.maxHeight = `${height}px`;
+    };
+    const resizes = new ResizeObserver(fit);
+    const track = () => {
+      resizes.disconnect();
+      rows = [...box.querySelectorAll('.talk, .stage')].slice(0, VISIBLE_ITEMS);
+      rows.forEach((row) => resizes.observe(row));
+    };
+    const changes = new MutationObserver(track);
+    changes.observe(box, { childList: true, subtree: true });
+    track();
+    return {
+      destroy() {
+        resizes.disconnect();
+        changes.disconnect();
+      }
+    };
+  }
 
   let clock = $state('');
   let clockTimer;
@@ -35,6 +95,7 @@
   }
 
   onMount(() => {
+    refreshProfile();
     tick();
     clockTimer = setInterval(tick, 15000);
 
@@ -53,83 +114,6 @@
       darkMediaQuery.removeEventListener('change', handleDarkMediaChange);
     }
   });
-
-  // The talk catalogue, mirrored from sessionize.com/johnnyxmas onto this
-  // domain on purpose: an organizer searching for "OT pentest speaker"
-  // should land here, not on a third-party profile page. Each abstract is
-  // real body copy, not a bare title — the searchable terms live in it.
-  const talks = [
-    {
-      title: "Your OT Environment Isn't Ready for a Pentest",
-      abstract: 'What actually has to be true before a penetration test of an operational technology environment produces anything but a scared plant manager. Asset inventory, network segmentation and the foundational controls that decide whether a red team engagement in an ICS network is useful or merely expensive.',
-      tags: ['OT security', 'ICS', 'penetration testing']
-    },
-    {
-      title: "Hacking Robots like its 1979",
-      abstract: "An introduction to Industrial Control Systems (ICS) cybersecurity: what these systems actually look like, their key components like PLCs and SCADA systems, how they differ from IT environments, and the unique security challenges they present where you can't always just reboot it, and you definitely can't just patch it.",
-      tags: ['OT security', 'ICS', 'SCADA']
-    },
-    {
-      title: 'Couch to Compromise: How to Hack (and Defend) Large Companies',
-      abstract: 'A candid, step-by-step walkthrough of the attack chain used to compromise a large enterprise — every piece of low-hanging fruit, why each one works, and what to do about it. Attendees leave with actions they can take on Monday that raise their security posture with little to no budget, make future penetration tests more cost-effective by removing the cheap shots, and, incidentally, with the ability to become domain admin of an average corporation from their couch.',
-      tags: ['red teaming', 'enterprise security', 'attack chains']
-    },
-    {
-      title: 'Artificial Intelligence, Real Threats',
-      abstract: 'AI has transcended buzzword status into a potent and accessible tool, and that power cuts both ways. A look at the darker side: how adversaries actually harness AI in sophisticated information security attacks, what that changes about social engineering and enterprise compromise, and which defensive strategies keep you ahead of it.',
-      tags: ['AI security', 'social engineering', 'threat landscape']
-    },
-    {
-      title: '5 Lies Enterprise Security Still Tells Itself',
-      abstract: 'Expired risk acceptances that quietly became policy, asset inventories nobody maintains, an identity perimeter held together with exceptions, vendor risk theater, and expensive controls that detect nothing. Five systemic enterprise security failures, and what to change on Monday.',
-      tags: ['security governance', 'risk', 'CISO']
-    },
-    {
-      title: 'Superposition, not Superstition',
-      abstract: 'A sober analysis of what quantum computing actually does to your cryptography, minus the vendor panic. Realistic timelines for a cryptographically-relevant quantum computer, the engineering hurdles still in the way, where quantum key distribution genuinely helps, and how a CISO or architect should be planning post-quantum migration today.',
-      tags: ['post-quantum', 'cryptography', 'security architecture']
-    },
-    {
-      title: 'Airgap the Airheads: Imprisoning Serial Phish Clickers',
-      abstract: 'How a $53B company took internet access away from its repeat phishing clickers, and what happened next. Phishing campaign design that measures something real, the technical implementation, the exception process, business continuity fallout, and the long-term effect on click rates.',
-      tags: ['phishing', 'security awareness', 'social engineering']
-    },
-    {
-      title: 'Poisoning Pidgins in the Park',
-      abstract: 'A play-by-play of a hobbyist incident response to an active supply-chain attack against a widely used free and open-source communication tool. How the malicious plugin was found, how the community defended itself, and how to build real incident response experience without a badge.',
-      tags: ['supply chain', 'incident response', 'malware']
-    },
-    {
-      title: 'SIEM and the Art of Motorcycle Maintenance',
-      abstract: 'Selecting, deploying and actually maintaining a SIEM, explained through the mechanics of motorcycle ownership. Why the industry keeps buying detection it never tunes, and what ongoing care a security monitoring platform genuinely requires.',
-      tags: ['SIEM', 'detection engineering', 'security operations']
-    },
-    {
-      title: "Saving Ryan's Privates",
-      abstract: 'Despite strong passwords and MFA, the world\u2019s most private digital assets are still being stolen and leaked. Exposes the privacy myths that fail, the methods actually used to take this material, and actionable steps to reclaim control. Works for general audiences as well as security teams.',
-      tags: ['privacy', 'security awareness']
-    },
-    {
-      title: 'Ask a (Real) Hacker!',
-      abstract: 'An unfiltered live Q&A: adversarial mindset, motivations, money laundering, and the tactics behind real intrusions, without the corporate gatekeeping. Works as a closing keynote or an executive session.',
-      tags: ['keynote', 'Q&A', 'adversarial mindset']
-    },
-    {
-      title: 'InfoSecs and the City',
-      abstract: 'What makes a regional security community work, drawn from two decades in the Midwest scene and the CitySec meetup framework. How to start, revive, or hand off a local security meetup that outlives its founder.',
-      tags: ['community', 'meetups', 'career development']
-    },
-    {
-      title: 'IC (What You Did There)',
-      abstract: 'Advancing a technical career — and the salary attached to it — without moving into management. Negotiation, levelling, and staying hands-on as an individual contributor.',
-      tags: ['career development', 'individual contributor']
-    },
-    {
-      title: 'Travel Hacks for the Traveling Hacker',
-      abstract: 'Road-tested tactics from a career of nonstop travel: flight pricing, accelerating airline status, surviving coach, packing, jetlag, airport navigation, eating well on the road, and picking a hotel that will not ruin the week.',
-      tags: ['business travel', 'lifestyle']
-    }
-  ];
 
   const menus = [
     { href: '#booking', text: 'Booking' },
@@ -153,6 +137,47 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/solid.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/brands.min.css">
 </svelte:head>
+
+<!-- Shared by the on-page windows and the full-height modal. Talks show a
+     clamped summary on the page and the full abstract in the modal. -->
+{#snippet talkList(full)}
+  <ul class="talk-list">
+    {#each profile.talks as talk}
+      <li class="talk">
+        <h3 class="talk-title">{talk.title}</h3>
+        {#if full}
+          <div class="talk-full">
+            {#each talk.blocks as block}
+              <p class={block.kind}>{block.text}</p>
+            {/each}
+          </div>
+        {:else}
+          <p class="talk-abstract">{talk.summary}</p>
+        {/if}
+        {#if talk.tags.length}<p class="talk-tags">{talk.tags.join(' · ')}</p>{/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+{#snippet stageNote()}
+  <p class="win-prose">
+    <strong>Not a complete history</strong> — only the talks there's a recording of.
+    Twenty-plus years of conferences leaves a lot of rooms undocumented.
+  </p>
+{/snippet}
+
+{#snippet stageList()}
+  <ul class="stage-list">
+    {#each appearances as a}
+      <li class="stage">
+        <span class="stage-event">{a.event}</span>
+        {#if a.year}<span class="stage-year">{a.year}</span>{/if}
+        <span class="stage-talk">{a.talk}</span>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 <nav class="menubar" aria-label="Sections">
   <a class="menubar-apple" aria-hidden="false" href="/" title="Home">
@@ -187,6 +212,11 @@
     </p>
     <p class="nameplate-aside">
       Booking: <a href={`mailto:${BOOKING_EMAIL}`}>{BOOKING_EMAIL}</a>
+    </p>
+    <p class="nameplate-cta">
+      <a href={TALKS_PLAYLIST} target="_blank" rel="noopener noreferrer">
+        <i class="fa-brands fa-youtube" aria-hidden="true"></i>Recorded Talks on YouTube
+      </a>
     </p>
   </div>
 
@@ -235,7 +265,7 @@
           </a>
         </li>
         <li>
-          <a href="https://www.youtube.com/johnnyxmas" target="_blank" rel="noopener noreferrer">
+          <a href={TALKS_PLAYLIST} target="_blank" rel="noopener noreferrer">
             <i class="fa-brands fa-youtube" aria-hidden="true"></i>Recorded talks on YouTube
           </a>
         </li>
@@ -255,26 +285,12 @@
     </div>
     <div class="win-body">
       <div class="prose">
-        <p>
-          Johnny Xmas, CISSP, serves as Global Head of Offensive Security for a
-          Fortune 150 manufacturing and agriculture corporation, leading
-          penetration testing, red teaming, adversarial simulation, and exposure
-          assessment. With more than 15 years in information security and 25 in
-          IT, his work centers on identifying the gap between what should be and
-          what is.
-        </p>
-        <p>
-          A fixture of the Chicago security community since 2002, he holds board
-          positions at BurbSec and BSides312. Earlier roles include Director of
-          Cyber Training, Anti-Bot Field Engineering, and Lead Researcher on an
-          industrial cybersecurity platform. He is best known publicly for
-          exposing the TSA master key leaks and the Venmo public-feed privacy
-          failures, research covered by Fox, CBS, NBC, Wired, TechCrunch, ZDNet,
-          Engadget, PCMag, CSO, Vice, The Hill, Entrepreneur, SC Magazine,
-          Infosecurity Magazine, and BleepingComputer, as well as German, Dutch,
-          and Filipino press.
-        </p>
-        <p class="bio-tagline">&ldquo;I don't seek to be well-known, I seek to be worth knowing.&rdquo;</p>
+        {#each profile.bio as paragraph}
+          <p>{paragraph}</p>
+        {/each}
+        {#if profile.tagline}
+          <p class="bio-tagline">&ldquo;{profile.tagline}&rdquo;</p>
+        {/if}
       </div>
     </div>
   </section>
@@ -282,40 +298,31 @@
   <section id="talks" class="win">
     <div class="win-bar">
       <span class="win-close" aria-hidden="true"></span>
-      <h2 class="win-title">Talks Currently on Offer</h2>
+      <h2 class="win-title">
+        <button type="button" class="win-bar-link" aria-haspopup="dialog" onclick={() => openModal('talks')}>Talks Currently on Offer</button>
+      </h2>
     </div>
     <div class="win-body">
-      <ul class="talk-list">
-        {#each talks as talk}
-          <li class="talk">
-            <h3 class="talk-title">{talk.title}</h3>
-            <p class="talk-abstract">{talk.abstract}</p>
-            <p class="talk-tags">{talk.tags.join(' · ')}</p>
-          </li>
-        {/each}
-      </ul>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="scroll-box" role="region" aria-label="Talks, scrollable" tabindex="0" use:capRows>
+        {@render talkList(false)}
+      </div>
     </div>
   </section>
 
   <section id="appearances" class="win">
     <div class="win-bar">
       <span class="win-close" aria-hidden="true"></span>
-      <h2 class="win-title">Where I've Spoken</h2>
+      <h2 class="win-title">
+        <button type="button" class="win-bar-link" aria-haspopup="dialog" onclick={() => openModal('appearances')}>Where I've Spoken</button>
+      </h2>
     </div>
     <div class="win-body">
-      <p class="win-prose">
-        <strong>Not a complete history</strong> — only the talks there's a recording of.
-        Twenty-plus years of conferences leaves a lot of rooms undocumented.
-      </p>
-      <ul class="stage-list">
-        {#each appearances as a}
-          <li class="stage">
-            <span class="stage-event">{a.event}</span>
-            {#if a.year}<span class="stage-year">{a.year}</span>{/if}
-            <span class="stage-talk">{a.talk}</span>
-          </li>
-        {/each}
-      </ul>
+      {@render stageNote()}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="scroll-box" role="region" aria-label="Appearances, scrollable" tabindex="0" use:capRows>
+        {@render stageList()}
+      </div>
     </div>
   </section>
 
@@ -325,6 +332,33 @@
   </footer>
 
 </main>
+
+<!-- Escape closes a <dialog> natively; the click handler only adds
+     click-outside, since a backdrop click targets the dialog itself. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<dialog
+  bind:this={modal}
+  class="win modal"
+  aria-labelledby="modal-title"
+  onclose={() => { openList = null; }}
+  onclick={(e) => { if (e.target === modal) modal.close(); }}
+>
+  {#if openList}
+    <div class="win-bar">
+      <button type="button" class="win-close" aria-label="Close" onclick={() => modal.close()}></button>
+      <h2 id="modal-title" class="win-title">{openList === 'talks' ? 'Talks Currently on Offer' : "Where I've Spoken"}</h2>
+    </div>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="modal-body" role="region" aria-labelledby="modal-title" tabindex="0">
+      {#if openList === 'talks'}
+        {@render talkList(true)}
+      {:else}
+        {@render stageNote()}
+        {@render stageList()}
+      {/if}
+    </div>
+  {/if}
+</dialog>
 
 <style>
   /* Scoped here: this is the only page with running body copy and a
@@ -368,6 +402,57 @@
   }
   .button-link:active { transform: translate(2px, 2px); box-shadow: none; }
 
+  .scroll-box {
+    max-height: 400px;
+    overflow-y: auto;
+  }
+  .scroll-box:focus-visible,
+  .modal-body:focus-visible { outline-offset: -4px; }
+
+  /* The title-bar link treatment, on a button. */
+  button.win-bar-link {
+    padding: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .modal {
+    width: min(900px, 100%);
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0 auto;
+    padding: 0;
+    color: var(--ink);
+    overflow: hidden;
+  }
+  /* Only while open: an unconditional display would defeat the browser's
+     own hiding of a closed dialog. */
+  .modal[open] { display: flex; flex-direction: column; }
+  .modal::backdrop { background: var(--shadow); }
+  .modal .win-bar { flex: none; }
+  .modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal .win-close {
+    position: relative;
+    padding: 0;
+    cursor: pointer;
+  }
+  /* A 13px box is a poor touch target; widen the hit area only. */
+  .modal .win-close::after { content: ""; position: absolute; inset: -10px; }
+  .modal .win-close:hover { background: var(--ink); }
+
+  :global(html:has(dialog[open])) { overflow: hidden; }
+
   .talk-list, .stage-list {
     margin: 0;
     padding: 0;
@@ -390,12 +475,27 @@
     line-height: 1.5;
   }
 
-  .talk-abstract {
+  .talk-abstract, .talk-full {
     margin: 0 0 6px;
     max-width: 78ch;
     font-size: 14px;
     color: var(--ink-soft);
   }
+  .talk-abstract {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+  }
+  .talk-full p { margin: 0 0 10px; }
+  .talk-full .heading { font-weight: 600; color: var(--ink); }
+  .talk-full .bullet {
+    display: list-item;
+    margin: 0 0 4px 20px;
+    list-style: square;
+  }
+  .talk-full .bullet + :not(.bullet) { margin-top: 10px; }
 
   .talk-tags {
     margin: 0;

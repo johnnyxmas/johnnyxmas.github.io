@@ -2,7 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import './app.css';
   import { readStoredTheme, applyTheme, storeTheme, nextTheme, themeIconFor, themeLabelFor } from './lib/theme.js';
-  import { conWall } from './lib/stages.js';
+  import { conWall, TALKS_PLAYLIST } from './lib/stages.js';
 
   let video;
   let isMuted = $state(true);
@@ -70,12 +70,6 @@
       darkMediaQuery.removeEventListener('change', handleDarkMediaChange);
     }
   });
-
-  function handleVideoClick() {
-    if (video) {
-      video.play().catch(e => console.error('Error playing video:', e));
-    }
-  }
 
   function toggleMute(e) {
     e.preventDefault();
@@ -190,11 +184,15 @@
       </p>
     </div>
 
-    <!-- The video, presented as a movie window on the desktop -->
+    <!-- The video, presented as a movie window on the desktop. The title
+         link is stretched over the whole window in app.css; only the sound
+         control sits above it. -->
     <section class="win movie">
       <div class="win-bar">
         <span class="win-close" aria-hidden="true"></span>
-        <h2 class="win-title">jtv.mp4</h2>
+        <a class="win-bar-link" href={TALKS_PLAYLIST} target="_blank" rel="noopener noreferrer" aria-label="Click for More: recorded talks on YouTube">
+          <h2 class="win-title">Click for More</h2>
+        </a>
       </div>
       <div class="win-body">
         <div class="movie-screen">
@@ -212,7 +210,6 @@
             playsinline
             preload="auto"
             aria-label="Johnny Xmas showreel"
-            onclick={handleVideoClick}
           >
             <source src="/assets/vid/jtv.mp4" type="video/mp4">
             <p>Your browser doesn't support HTML5 video. <a href="/assets/vid/jtv.mp4">Download the video</a> instead.</p>
@@ -229,7 +226,7 @@
           >
             <i class={isMuted ? 'fa-solid fa-volume-xmark' : 'fa-solid fa-volume-high'}></i>
           </button>
-          <span class="sound-hint">{isMuted ? 'Click for sound' : 'Sound on'}</span>
+          <label class="sound-hint" for="mute-toggle">{isMuted ? 'Click for sound' : 'Sound on'}</label>
         </div>
       </div>
     </section>

@@ -1,3 +1,6 @@
+// Where every "recorded talks" link on the site goes.
+export const TALKS_PLAYLIST = 'https://www.youtube.com/playlist?list=PL2RVJLyTfmtjeUb-XMNu1ef3qKJjLiLVV';
+
 // The speaking record, in one place because both the homepage (which shows
 // only the con wall) and /speaking/ (which shows the full list) render it.
 //
